@@ -1,6 +1,7 @@
 import numpy as np
 import pymc as pm
 import pymc.dims as pmd
+import pytest
 import xarray as xr
 
 import pymc_extras as pmx
@@ -88,3 +89,58 @@ def test_logp_dims():
     assert mw3["mu"] in mw3.data_vars
     assert "x" in mw4.named_vars
     assert "arr" not in mw5.data_vars
+
+
+def test_as_model_decorator_coords_survive_repeated_calls():
+    """Decorator coords must still be present on every call of the wrapped function."""
+    coords = {"obs": ["a", "b"]}
+
+    @pmx.as_model(coords=coords)
+    def model_fn():
+        pm.Normal("x", 0.0, 1.0, dims="obs")
+
+    first = model_fn()
+    second = model_fn()
+
+    assert tuple(first.coords["obs"]) == tuple(coords["obs"])
+    assert tuple(second.coords["obs"]) == tuple(coords["obs"])
+
+
+def test_as_model_call_time_coords_override_without_erasing_decorator_coords():
+    """Call-time coords override for that call only and leave decorator coords in place."""
+    decorator_coords = {"obs": ["a", "b"]}
+    call_coords = {"obs": ["c", "d", "e"]}
+
+    @pmx.as_model(coords=decorator_coords)
+    def model_fn():
+        pm.Normal("x", 0.0, 1.0, dims="obs")
+
+    overridden = model_fn(coords=call_coords)
+    restored = model_fn()
+
+    assert tuple(overridden.coords["obs"]) == tuple(call_coords["obs"])
+    assert tuple(restored.coords["obs"]) == tuple(decorator_coords["obs"])
+
+
+def test_dims_as_model_decorator_coords_survive_repeated_calls():
+    """`pmx.dims.as_model` decorator coords must survive repeated calls.
+
+    Call-time coords override that one call and must not erase the decorator coords.
+    """
+    pytest.importorskip("pymc.dims")
+    coords = {"obs": ["a", "b"]}
+    call_coords = {"obs": ["c", "d", "e"]}
+
+    @pmx.dims.as_model(coords=coords)
+    def model_fn():
+        pmd.Normal("x", 0.0, 1.0, dims="obs")
+
+    first = model_fn()
+    second = model_fn()
+    overridden = model_fn(coords=call_coords)
+    restored = model_fn()
+
+    assert tuple(first.coords["obs"]) == tuple(coords["obs"])
+    assert tuple(second.coords["obs"]) == tuple(coords["obs"])
+    assert tuple(overridden.coords["obs"]) == tuple(call_coords["obs"])
+    assert tuple(restored.coords["obs"]) == tuple(coords["obs"])

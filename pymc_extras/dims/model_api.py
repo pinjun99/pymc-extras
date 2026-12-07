@@ -101,12 +101,15 @@ def as_model(*model_args, **model_kwargs):
     def decorator(f):
         @wraps(f)
         def make_model(*args, **kwargs):
-            coords = model_kwargs.pop("coords", {}) | kwargs.pop("coords", {})
+            # Copy per call. model_kwargs is the decorator closure, and popping
+            # coords from it would drop those coords on every later call.
+            call_model_kwargs = model_kwargs.copy()
+            coords = call_model_kwargs.pop("coords", {}) | kwargs.pop("coords", {})
             sig = signature(f)
             ba = sig.bind(*args, **kwargs)
             ba.apply_defaults()
 
-            with Model(*model_args, coords=coords, **model_kwargs) as m:
+            with Model(*model_args, coords=coords, **call_model_kwargs) as m:
                 for name, v in ba.arguments.items():
                     # Only wrap pmd.Data around values that can be converted to xtensor
                     try:
