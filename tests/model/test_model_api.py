@@ -1,7 +1,6 @@
 import numpy as np
 import pymc as pm
 import pymc.dims as pmd
-import pytest
 import xarray as xr
 
 import pymc_extras as pmx
@@ -108,7 +107,7 @@ def test_as_model_decorator_coords_survive_repeated_calls():
 
 def test_as_model_call_time_coords_override_without_erasing_decorator_coords():
     """Call-time coords override for that call only and leave decorator coords in place."""
-    decorator_coords = {"obs": ["a", "b"]}
+    decorator_coords = {"obs": ["a", "b"], "group": ["g1"]}
     call_coords = {"obs": ["c", "d", "e"]}
 
     @pmx.as_model(coords=decorator_coords)
@@ -119,7 +118,9 @@ def test_as_model_call_time_coords_override_without_erasing_decorator_coords():
     restored = model_fn()
 
     assert tuple(overridden.coords["obs"]) == tuple(call_coords["obs"])
+    assert tuple(overridden.coords["group"]) == tuple(decorator_coords["group"])
     assert tuple(restored.coords["obs"]) == tuple(decorator_coords["obs"])
+    assert tuple(restored.coords["group"]) == tuple(decorator_coords["group"])
 
 
 def test_dims_as_model_decorator_coords_survive_repeated_calls():
@@ -127,8 +128,7 @@ def test_dims_as_model_decorator_coords_survive_repeated_calls():
 
     Call-time coords override that one call and must not erase the decorator coords.
     """
-    pytest.importorskip("pymc.dims")
-    coords = {"obs": ["a", "b"]}
+    coords = {"obs": ["a", "b"], "group": ["g1"]}
     call_coords = {"obs": ["c", "d", "e"]}
 
     @pmx.dims.as_model(coords=coords)
@@ -143,4 +143,6 @@ def test_dims_as_model_decorator_coords_survive_repeated_calls():
     assert tuple(first.coords["obs"]) == tuple(coords["obs"])
     assert tuple(second.coords["obs"]) == tuple(coords["obs"])
     assert tuple(overridden.coords["obs"]) == tuple(call_coords["obs"])
+    assert tuple(overridden.coords["group"]) == tuple(coords["group"])
     assert tuple(restored.coords["obs"]) == tuple(coords["obs"])
+    assert tuple(restored.coords["group"]) == tuple(coords["group"])
